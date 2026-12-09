@@ -6,7 +6,7 @@ on:
 jobs:
   kit-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - name: Clone PLE kit
@@ -19,6 +19,5 @@ jobs:
       - name: kit check
         env:
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
-          MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
           MODEL_NAME: ${{ secrets.MODEL_NAME }}
-        run: cd ../ple && uv run python -m kit check $GITHUB_WORKSPACE || echo "kit check needs a model endpoint - see run log"
+        run: cd ../ple && uv run python -m kit check $GITHUB_WORKSPACE --model-base-url "${{ secrets.MODEL_BASE_URL }}"
