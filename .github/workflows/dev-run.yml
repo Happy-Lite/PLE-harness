@@ -1,0 +1,42 @@
+name: PLE dev-set run
+on:
+  workflow_dispatch:
+jobs:
+  dev-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone PLE kit
+        run: git clone --depth 1 https://github.com/google-research/ple.git ../ple
+      - name: Install uv + kit deps
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          cd ../ple && uv sync
+      - name: Start Gemini model shim
+        env:
+          SHIM_GOOGLE_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: python3 tools/model_shim.py > shim.log 2>&1 &
+      - name: eval/run.py (dev set)
+        env:
+          JUDGE_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          JUDGE_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
+          JUDGE_MODEL: gemini-3.5-flash-lite
+        run: |
+          cd ../ple
+          uv run python eval/run.py $GITHUB_WORKSPACE --trials 2 \
+            --env-file <(echo "MODEL_PROXY_URL=http://localhost:4000"; echo "MODEL_PROXY_KEY=dev-key"; echo "JUDGE_API_KEY=$JUDGE_API_KEY"; echo "JUDGE_BASE_URL=$JUDGE_BASE_URL"; echo "JUDGE_MODEL=$JUDGE_MODEL")
+      - name: kit artifacts check
+        if: always()
+        run: cd ../ple && uv run python -m kit artifacts $GITHUB_WORKSPACE || true
+      - name: Commit artifacts
+        if: always()
+        run: |
+          git config user.name "Happy Lite" && git config user.email "team@happylite-ai.org"
+          git add -A artifacts/ 2>/dev/null || true
+          git commit -m "dev-run artifacts [auto]" 2>/dev/null || echo "no new artifacts"
+          git push "https://Happy-Lite:${{ secrets.GH_PUSH_TOKEN }}@github.com/Happy-Lite/PLE-harness.git" HEAD:main || true
+      - name: shim log
+        if: always()
+        run: tail -20 shim.log || true
