@@ -16,8 +16,15 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> $GITHUB_PATH
           cd ../ple && uv sync
+      - name: Start Gemini model shim
+        env:
+          SHIM_GOOGLE_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: python3 tools/model_shim.py > shim.log 2>&1 &
       - name: kit check
         env:
-          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
-          MODEL_NAME: ${{ secrets.MODEL_NAME }}
-        run: cd ../ple && uv run python -m kit check $GITHUB_WORKSPACE --model-base-url "${{ secrets.MODEL_BASE_URL }}"
+          MODEL_PROXY_KEY: dev-key
+          MODEL_NAME: gemini-3.8-flash
+        run: cd ../ple && uv run python -m kit check $GITHUB_WORKSPACE --env-file <(echo "MODEL_PROXY_URL=http://localhost:4000"; echo "MODEL_PROXY_KEY=dev-key")
+      - name: shim log
+        if: always()
+        run: tail -30 shim.log || true
