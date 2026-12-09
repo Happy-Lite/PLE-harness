@@ -20,6 +20,7 @@ jobs:
         run: python3 tools/model_shim.py > shim.log 2>&1 &
       - name: eval/run.py (dev set)
         env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           JUDGE_API_KEY: ${{ secrets.MODEL_API_KEY }}
           JUDGE_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
           JUDGE_MODEL: gemini-3.5-flash-lite
@@ -33,6 +34,7 @@ jobs:
       - name: Commit artifacts
         if: always()
         run: |
+          git config --local --unset-all http.https://github.com/.extraheader || true
           git config user.name "Happy Lite" && git config user.email "team@happylite-ai.org"
           git add -A artifacts/ 2>/dev/null || true
           git commit -m "dev-run artifacts [auto]" 2>/dev/null || echo "no new artifacts"
