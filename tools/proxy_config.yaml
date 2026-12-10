@@ -1,15 +1,15 @@
 model_list:
   - model_name: claude-opus-5-5
     litellm_params:
-      model: gemini/gemini-3.8-flash
+      model: gemini/gemini-3.6-flash
       api_key: os.environ/SHIM_GOOGLE_KEY
   - model_name: claude-opus-5
     litellm_params:
-      model: gemini/gemini-3.8-flash
+      model: gemini/gemini-3.6-flash
       api_key: os.environ/SHIM_GOOGLE_KEY
   - model_name: gemini-3.8-flash
     litellm_params:
-      model: gemini/gemini-3.8-flash
+      model: gemini/gemini-3.6-flash
       api_key: os.environ/SHIM_GOOGLE_KEY
   - model_name: gemini-3.5-flash-lite
     litellm_params:
@@ -18,8 +18,8 @@ model_list:
 
 litellm_settings:
   drop_params: true
-  num_retries: 8
-  request_timeout: 1800
+  num_retries: 4
+  request_timeout: 900
   fallbacks:
     - claude-opus-5-5: ["gemini/gemini-3.5-flash-lite"]
     - claude-opus-5: ["gemini/gemini-3.5-flash-lite"]
