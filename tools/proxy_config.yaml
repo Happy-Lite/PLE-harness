@@ -13,13 +13,17 @@ model_list:
       api_key: os.environ/SHIM_GOOGLE_KEY
   - model_name: gemini-3.5-flash-lite
     litellm_params:
-      model: gemini/gemini-3.8-flash
+      model: gemini/gemini-3.5-flash-lite
       api_key: os.environ/SHIM_GOOGLE_KEY
 
 litellm_settings:
   drop_params: true
-  num_retries: 3
+  num_retries: 8
   request_timeout: 1800
+  fallbacks:
+    - claude-opus-5-5: ["gemini/gemini-3.5-flash-lite"]
+    - claude-opus-5: ["gemini/gemini-3.5-flash-lite"]
+    - gemini-3.8-flash: ["gemini/gemini-3.5-flash-lite"]
 
 general_settings:
   master_key: os.environ/MODEL_PROXY_KEY
