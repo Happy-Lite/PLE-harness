@@ -4,6 +4,9 @@ on:
 jobs:
   dev-run:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash {0}
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
@@ -13,7 +16,7 @@ jobs:
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> $GITHUB_PATH
-          cd ../ple && uv sync
+          cd ../ple && uv sync || { echo 'uv sync failed'; exit 1; }
       - name: Install harbor (required by eval/run.py)
         run: |
           uv tool install harbor==0.20.0 --with websockets
@@ -55,9 +58,21 @@ jobs:
       - name: Diagnostics after batch 1
         if: always()
         run: |
-          echo "=== shim log ==="; tail -20 shim.log || true
+          echo "=== shim log ==="; tail -30 shim.log || true
           echo "=== docker ==="; docker ps -a | head -10 || true
+          echo "=== results dir ==="; find ../ple -maxdepth 3 -name "*.json" -newer /tmp -mmin -400 2>/dev/null | head -20 || true
+          ls -la ../ple/results 2>/dev/null || ls -la results 2>/dev/null || true
           echo "=== disk ==="; df -h / | tail -1
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-run-logs
+          path: |
+            shim.log
+            ../ple/results
+            results
+          if-no-files-found: ignore
           echo "=== runs ==="; find ../ple/runs -maxdepth 2 -type d 2>/dev/null | head -10
       - name: Save dataset cache after batch 1
         if: always()
