@@ -19,7 +19,11 @@ jobs:
       - name: Start Gemini model shim
         env:
           SHIM_GOOGLE_KEY: ${{ secrets.MODEL_API_KEY }}
-        run: bash tools/model_shim.sh > shim.log 2>&1 &
+        run: |
+          setsid nohup bash tools/model_shim.sh > shim.log 2>&1 < /dev/null &
+          for i in $(seq 1 90); do curl -sf http://localhost:4000/health/liveliness >/dev/null 2>&1 && echo "shim ready after ${i}x5s" && break; sleep 5; done
+          curl -s http://localhost:4000/health/liveliness || true
+          pgrep -af litellm | head -3 || true
       - name: kit check
         env:
           MODEL_PROXY_KEY: dev-key
