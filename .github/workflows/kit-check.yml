@@ -19,7 +19,7 @@ jobs:
       - name: Start Gemini model shim
         env:
           SHIM_GOOGLE_KEY: ${{ secrets.MODEL_API_KEY }}
-        run: python3 tools/model_shim.py > shim.log 2>&1 &
+        run: bash tools/model_shim.sh > shim.log 2>&1 &
       - name: kit check
         env:
           MODEL_PROXY_KEY: dev-key
