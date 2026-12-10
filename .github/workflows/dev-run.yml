@@ -34,7 +34,7 @@ jobs:
           SHIM_GOOGLE_KEY: ${{ secrets.MODEL_API_KEY }}
           SHIM_MODEL: gemini-2.5-pro
         run: |
-          setsid nohup python3 tools/model_shim.py > shim.log 2>&1 < /dev/null &
+          setsid nohup bash tools/model_shim.sh > shim.log 2>&1 < /dev/null &
           sleep 3
           curl -s http://localhost:4000/ || true
           pgrep -af model_shim || true
