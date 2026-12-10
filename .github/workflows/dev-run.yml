@@ -60,8 +60,8 @@ jobs:
         run: |
           echo "=== shim log ==="; tail -30 shim.log || true
           echo "=== docker ==="; docker ps -a | head -10 || true
-          echo "=== results dir ==="; find ../ple -maxdepth 3 -name "*.json" -newer /tmp -mmin -400 2>/dev/null | head -20 || true
-          ls -la ../ple/results 2>/dev/null || ls -la results 2>/dev/null || true
+          echo "=== results dir ==="; ls -la ../ple/results 2>/dev/null || ls -la results 2>/dev/null || true
+          echo "=== runs ==="; find ../ple/runs -maxdepth 2 -type d 2>/dev/null | head -10
           echo "=== disk ==="; df -h / | tail -1
       - name: Upload run artifacts
         if: always()
@@ -73,7 +73,6 @@ jobs:
             ../ple/results
             results
           if-no-files-found: ignore
-          echo "=== runs ==="; find ../ple/runs -maxdepth 2 -type d 2>/dev/null | head -10
       - name: Save dataset cache after batch 1
         if: always()
         uses: actions/cache/save@v4
