@@ -32,7 +32,12 @@ jobs:
       - name: Start Gemini model shim
         env:
           SHIM_GOOGLE_KEY: ${{ secrets.MODEL_API_KEY }}
-        run: python3 tools/model_shim.py > shim.log 2>&1 &
+          SHIM_MODEL: gemini-2.5-pro
+        run: |
+          setsid nohup python3 tools/model_shim.py > shim.log 2>&1 < /dev/null &
+          sleep 3
+          curl -s http://localhost:4000/ || true
+          pgrep -af model_shim || true
       - name: eval/run.py batch 1 (tasks 1-10)
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -44,6 +49,13 @@ jobs:
           uv run python eval/run.py $GITHUB_WORKSPACE --trials 1 --attempts 2 \
             --tasks data-hall-mep-routing,fire-test-validation-memo,data-hall-mep-routing-offset,eor-review-corrections,foundation-strategy,landscape-sheet-revision,data-center-site-model,engineers-estimate-check,footing-settlement-verification,solar-supplemental-review \
             --env-file <(echo "MODEL_PROXY_URL=http://localhost:4000"; echo "MODEL_PROXY_KEY=dev-key"; echo "JUDGE_API_KEY=$JUDGE_API_KEY"; echo "JUDGE_BASE_URL=$JUDGE_BASE_URL"; echo "JUDGE_MODEL=$JUDGE_MODEL") || true
+      - name: Diagnostics after batch 1
+        if: always()
+        run: |
+          echo "=== shim log ==="; tail -20 shim.log || true
+          echo "=== docker ==="; docker ps -a | head -10 || true
+          echo "=== disk ==="; df -h / | tail -1
+          echo "=== runs ==="; find ../ple/runs -maxdepth 2 -type d 2>/dev/null | head -10
       - name: Save dataset cache after batch 1
         if: always()
         uses: actions/cache/save@v4
