@@ -18,12 +18,17 @@ jobs:
         run: |
           uv tool install harbor==0.20.0 --with websockets
           echo "$HOME/.local/bin" >> $GITHUB_PATH
-      - name: Restore HF dataset cache
-        uses: actions/cache@v4
+      - name: Restore task dataset cache
+        id: cache-restore
+        uses: actions/cache/restore@v4
         with:
-          path: ~/.cache/huggingface
-          key: hf-ple-v1
-          restore-keys: hf-ple-
+          path: ~/.cache/plebench
+          key: plebench-v1
+          restore-keys: plebench-
+      - name: Small swap (2G, disk-safe)
+        run: |
+          sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile || true
+          free -h; df -h /
       - name: Start Gemini model shim
         env:
           SHIM_GOOGLE_KEY: ${{ secrets.MODEL_API_KEY }}
@@ -35,11 +40,16 @@ jobs:
           JUDGE_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
           JUDGE_MODEL: gemini-3.5-flash-lite
         run: |
-          sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile || true
           cd ../ple
           uv run python eval/run.py $GITHUB_WORKSPACE --trials 1 --attempts 2 \
             --tasks data-hall-mep-routing,fire-test-validation-memo,data-hall-mep-routing-offset,eor-review-corrections,foundation-strategy,landscape-sheet-revision,data-center-site-model,engineers-estimate-check,footing-settlement-verification,solar-supplemental-review \
             --env-file <(echo "MODEL_PROXY_URL=http://localhost:4000"; echo "MODEL_PROXY_KEY=dev-key"; echo "JUDGE_API_KEY=$JUDGE_API_KEY"; echo "JUDGE_BASE_URL=$JUDGE_BASE_URL"; echo "JUDGE_MODEL=$JUDGE_MODEL") || true
+      - name: Save dataset cache after batch 1
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/plebench
+          key: plebench-v1-b1-${{ github.run_id }}
       - name: eval/run.py batch 2 (tasks 11-20)
         if: always()
         env:
@@ -66,15 +76,20 @@ jobs:
             --env-file <(echo "MODEL_PROXY_URL=http://localhost:4000"; echo "MODEL_PROXY_KEY=dev-key"; echo "JUDGE_API_KEY=$JUDGE_API_KEY"; echo "JUDGE_BASE_URL=$JUDGE_BASE_URL"; echo "JUDGE_MODEL=$JUDGE_MODEL") || true
       - name: kit artifacts check
         if: always()
-        run: cd ../ple && uv run python -m kit artifacts $GITHUB_WORKSPACE || true
+        run: |
+          cd ../ple
+          find . -maxdepth 3 \( -name "reward*" -o -name "scores*" -o -name "*.jsonl" \) 2>/dev/null | head -20
+          ls "$GITHUB_WORKSPACE"/artifacts 2>/dev/null || true
       - name: Commit artifacts
         if: always()
         run: |
-          git config --local --unset-all http.https://github.com/.extraheader || true
-          git config user.name "Happy Lite" && git config user.email "team@happylite-ai.org"
-          git add -A artifacts/ 2>/dev/null || true
-          git commit -m "dev-run artifacts [auto]" 2>/dev/null || echo "no new artifacts"
-          git push "https://Happy-Lite:${{ secrets.GH_PUSH_TOKEN }}@github.com/Happy-Lite/PLE-harness.git" HEAD:main || true
+          mkdir -p artifacts
+          find "$GITHUB_WORKSPACE" -maxdepth 4 \( -name "reward*" -o -name "scores*" -o -name "*.jsonl" \) -exec cp --parents {} artifacts/ \; 2>/dev/null || true
+          git config user.name "Happy Lite"
+          git config user.email "team@happylite-ai.org"
+          git add -A artifacts/ || true
+          git diff --cached --quiet || git commit -m "PLE dev-run artifacts $(date -u +%Y%m%dT%H%M%SZ)" || true
+          git push || true
       - name: shim log
         if: always()
-        run: tail -20 shim.log || true
+        run: cat shim.log | tail -30
