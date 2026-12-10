@@ -1,4 +1,6 @@
 name: PLE dev-set run
+permissions:
+  contents: write
 on:
   workflow_dispatch:
 jobs:
@@ -113,6 +115,18 @@ jobs:
           cd ../ple
           find . -maxdepth 3 \( -name "reward*" -o -name "scores*" -o -name "*.jsonl" \) 2>/dev/null | head -20
           ls "$GITHUB_WORKSPACE"/artifacts 2>/dev/null || true
+      - name: Upload final PLE artifacts and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ple-final-${{ github.run_id }}
+          path: |
+            artifacts/**
+            ../ple/results/**
+            ../ple/runs/**
+            shim.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Commit artifacts
         if: always()
         run: |
@@ -122,7 +136,7 @@ jobs:
           git config user.email "team@happylite-ai.org"
           git add -A artifacts/ || true
           git diff --cached --quiet || git commit -m "PLE dev-run artifacts $(date -u +%Y%m%dT%H%M%SZ)" || true
-          git push || true
+          git push
       - name: shim log
         if: always()
         run: cat shim.log | tail -30
