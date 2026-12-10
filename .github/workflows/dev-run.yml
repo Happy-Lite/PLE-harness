@@ -38,6 +38,9 @@ jobs:
           sleep 3
           curl -s http://localhost:4000/ || true
           pgrep -af model_shim || true
+          for i in $(seq 1 90); do curl -sf http://localhost:4000/health/liveliness >/dev/null 2>&1 && echo "shim ready after ${i}x5s" && break; sleep 5; done
+          curl -s http://localhost:4000/health/liveliness || true
+          pgrep -af litellm | head -3 || true
       - name: eval/run.py batch 1 (tasks 1-10)
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
