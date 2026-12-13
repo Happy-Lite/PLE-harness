@@ -69,16 +69,22 @@ jobs:
           echo "=== results dir ==="; ls -la ../ple/results 2>/dev/null || ls -la results 2>/dev/null || true
           echo "=== runs ==="; find ../ple/runs -maxdepth 2 -type d 2>/dev/null | head -10
           echo "=== disk ==="; df -h / | tail -1
+      - name: Stage run artifacts inside workspace
+        if: always()
+        run: |
+          mkdir -p artifact-stage
+          cp -f shim.log artifact-stage/ 2>/dev/null || true
+          cp -rf ../ple/results artifact-stage/ple-results 2>/dev/null || true
+          cp -rf results artifact-stage/harness-results 2>/dev/null || true
+          find artifact-stage -maxdepth 3 | head -30
       - name: Upload run artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: dev-run-logs
-          path: |
-            shim.log
-            ../ple/results
-            results
-          if-no-files-found: ignore
+          path: artifact-stage/**
+          if-no-files-found: warn
+          retention-days: 14
       - name: Save dataset cache after batch 1
         if: always()
         uses: actions/cache/save@v4
@@ -115,22 +121,29 @@ jobs:
           cd ../ple
           find . -maxdepth 3 \( -name "reward*" -o -name "scores*" -o -name "*.jsonl" \) 2>/dev/null | head -20
           ls "$GITHUB_WORKSPACE"/artifacts 2>/dev/null || true
+      - name: Stage final PLE artifacts and results
+        if: always()
+        run: |
+          mkdir -p artifact-stage-final
+          cp -rf artifacts/. artifact-stage-final/artifacts/ 2>/dev/null || true
+          cp -rf ../ple/results artifact-stage-final/ple-results 2>/dev/null || true
+          cp -rf ../ple/runs artifact-stage-final/ple-runs 2>/dev/null || true
+          cp -f shim.log artifact-stage-final/ 2>/dev/null || true
+          find artifact-stage-final -maxdepth 3 | head -30
       - name: Upload final PLE artifacts and results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ple-final-${{ github.run_id }}
-          path: |
-            artifacts/**
-            ../ple/results/**
-            ../ple/runs/**
-            shim.log
+          path: artifact-stage-final/**
           if-no-files-found: warn
           retention-days: 14
       - name: Commit artifacts
         if: always()
         run: |
           mkdir -p artifacts
+          cp -rf ../ple/results artifacts/ple-results 2>/dev/null || true
+          cp -rf ../ple/runs artifacts/ple-runs 2>/dev/null || true
           find "$GITHUB_WORKSPACE" -maxdepth 4 \( -name "reward*" -o -name "scores*" -o -name "*.jsonl" \) -exec cp --parents {} artifacts/ \; 2>/dev/null || true
           git config user.name "Happy Lite"
           git config user.email "team@happylite-ai.org"

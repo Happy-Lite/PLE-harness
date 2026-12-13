@@ -9,8 +9,12 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
-      - name: Clone PLE kit
-        run: git clone --depth 1 https://github.com/google-research/ple.git ../ple
+      - name: Clone PLE kit (pinned)
+        run: |
+          git clone https://github.com/google-research/ple.git ../ple
+          cd ../ple
+          git checkout 5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2
+          git log -1 --format='ple kit pinned at %H %cI %s'
       - name: Install uv + kit deps
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -28,7 +32,20 @@ jobs:
         env:
           MODEL_PROXY_KEY: dev-key
           MODEL_NAME: gemini-3.8-flash
-        run: cd ../ple && uv run python -m kit check $GITHUB_WORKSPACE --env-file <(echo "MODEL_PROXY_URL=http://localhost:4000"; echo "MODEL_PROXY_KEY=dev-key")
+        run: |
+          cd ../ple
+          set -o pipefail
+          uv run python -m kit check $GITHUB_WORKSPACE --env-file <(echo "MODEL_PROXY_URL=http://localhost:4000"; echo "MODEL_PROXY_KEY=dev-key") 2>&1 | tee "$GITHUB_WORKSPACE/kit-check.log"
+      - name: Upload kit-check diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kit-check-diagnostics-${{ github.run_id }}
+          path: |
+            kit-check.log
+            shim.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: shim log
         if: always()
         run: tail -30 shim.log || true
